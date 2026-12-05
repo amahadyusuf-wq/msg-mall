@@ -1,0 +1,54 @@
+rules_version = '2';
+// MSG Mall Management System – Firestore security rules
+// Paste into Firebase console → Firestore Database → Rules → Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profile()  { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function staff()    { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().active == true; }
+    function role()     { return profile().role; }
+    function manager()  { return staff() && role() == 'manager'; }
+    function can(roles) { return staff() && (role() == 'manager' || role() in roles); }
+    function notViewer(){ return staff() && role() != 'viewer'; }
+
+    // One-time setup: the very first person to sign in becomes the Manager
+    match /config/setup {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/config/setup)
+        && request.resource.data.owner == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read: if staff() || (signedIn() && request.auth.uid == uid);
+      allow create: if manager()
+        || (signedIn() && request.auth.uid == uid
+            && !exists(/databases/$(database)/documents/config/setup)
+            && request.resource.data.role == 'manager');
+      allow update, delete: if manager();
+    }
+
+    match /units/{id}     { allow read: if staff(); allow write: if can(['finance']); }
+    match /tenants/{id}   { allow read: if staff(); allow write: if can(['finance']); }
+    match /invoices/{id}  { allow read: if staff(); allow write: if can(['finance']); }
+    match /payments/{id}  { allow read: if staff(); allow write: if can(['finance']); }
+    match /expenses/{id}  { allow read: if staff(); allow write: if can(['finance']); }
+    match /campaigns/{id} { allow read: if staff(); allow write: if can(['marketing']); }
+
+    // Everyone (except Viewer) can report a maintenance issue; Technical + Manager manage them
+    match /tickets/{id} {
+      allow read: if staff();
+      allow create: if notViewer();
+      allow update, delete: if can(['technical']);
+    }
+
+    // Tasks: anyone (except Viewer) can create; creator, assignee or Manager can update
+    match /tasks/{id} {
+      allow read: if staff();
+      allow create: if notViewer() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if manager() || (notViewer() && (resource.data.assignedTo == request.auth.uid || resource.data.createdBy == request.auth.uid));
+      allow delete: if manager() || (notViewer() && resource.data.createdBy == request.auth.uid);
+    }
+  }
+}

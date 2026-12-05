@@ -1,0 +1,12 @@
+{
+  "name": "MSG Mall Management System",
+  "short_name": "MSG Mall",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0e2238",
+  "theme_color": "#0e2238",
+  "icons": [
+    { "src": "https://thehargeisamall.com/wp-content/uploads/2026/09/logo-icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "https://www.msgtwintower.com/wp-content/uploads/2026/11/cropped-tower-icon-270x270.png", "sizes": "270x270", "type": "image/png" }
+  ]
+}
