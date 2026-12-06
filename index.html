@@ -184,6 +184,9 @@ table.lines tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .ft.doc b{height:76px;display:grid;place-items:center;font-size:17px;color:var(--navy2);background:#eef2f7;letter-spacing:.05em}
 .fdel{position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:24px;height:24px;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;font-size:12px}
 label.btn{display:inline-block}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+a.ib{text-decoration:none;display:inline-block}
+.btn.wa{background:#25D366;color:#fff}.btn.wa:hover{background:#1ebe5b}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
 #lb img{max-width:100%;max-height:84vh;border-radius:10px}
 #lb div{color:#fff;margin-top:12px;font-size:13px}
@@ -276,8 +279,8 @@ const NATIVE = !!(window.MSGNative && window.MSGNative.saveFile);   // running i
 if (window.MSGNative && window.MSGNative.print) window.print = () => window.MSGNative.print(document.title || 'MSG Mall');
 const ORG = {name:'MSG Mall', group:'MSG Group of Companies', logo:'https://thehargeisamall.com/wp-content/uploads/2026/09/logo-icon.png'};
 const PROPERTIES = [
-  {id:'HM', name:'The Hargeisa Mall', short:'Hargeisa Mall', logo:'https://thehargeisamall.com/wp-content/uploads/2026/09/logo-icon.png', addr:'Main Road, Hargeisa', phone:'+252 63 894 4442', email:'info@thehargeisamall.com'},
-  {id:'TT', name:'MSG Twin Towers', short:'Twin Towers', logo:'https://www.msgtwintower.com/wp-content/uploads/2026/11/small-icon-1.png', addr:'Road No. 2, Downtown Hargeisa', phone:'+252 63 894 4443', email:'info@msgtwintower.com'}
+  {id:'HM', name:'The Hargeisa Mall', short:'Hargeisa Mall', logo:'https://thehargeisamall.com/wp-content/uploads/2026/09/logo-icon.png', addr:'Main Road, Hargeisa', phone:'+252 63 894 4442', email:'info@thehargeisamall.com', web:'thehargeisamall.com'},
+  {id:'TT', name:'MSG Twin Towers', short:'Twin Towers', logo:'https://www.msgtwintower.com/wp-content/uploads/2026/11/small-icon-1.png', addr:'Road No. 2, Downtown Hargeisa', phone:'+252 63 894 4443', email:'info@msgtwintower.com', web:'msgtwintower.com'}
 ];
 const ROLES = {manager:'Manager', finance:'Finance', marketing:'Marketing', technical:'Technical', viewer:'Viewer (read-only)'};
 const DEPTS = ['Management','Finance','Marketing','Technical'];
@@ -618,7 +621,7 @@ tenants(){
   cols.push({label:'Status',k:'status',html:t=>badge(t.status)});
   const chip=(v,l)=>`<span class="chip ${f===v?'on':''}" onclick="S.filt.ts='${v}';render()">${l}</span>`;
   return `<div class="chips">${chip('current','Current')}${chip('ended','Past')}${chip('all','All')}</div>`+
-    table('tenants',ts,cols,{tools:addBtn('tenants','Add tenant'),click:t=>`viewTenant('${t.id}')`,actions:t=>acts('tenants',t),empty:'No tenants yet.'});
+    table('tenants',ts,cols,{tools:addBtn('tenants','Add tenant'),click:t=>`viewTenant('${t.id}')`,actions:t=>acts('tenants',t,waBtn(t.phone,(calc().bal[t.id]||0)>0.005&&canSeeFin()?msgReminder(t):msgHello(t),'','ib')),empty:'No tenants yet.'});
 },
 finance(){
   const C=calc(), m=curMonth(), tab=S.tab;
@@ -661,7 +664,7 @@ finance(){
       {label:'Tenant',k:'name',html:t=>`<b>${esc(t.name)}</b>`},{label:'Unit',text:t=>unitLabel(t.unitId)},{label:'Phone',k:'phone'},
       {label:'Balance owed',text:t=>money(t._bal),html:t=>`<b style="color:var(--bad)">${money(t._bal)}</b>`,cls:'r'},
       {label:'Oldest unpaid',text:t=>t._old?fmtM(t._old.period):''},{label:'Days overdue',text:t=>t._late,html:t=>t._late>30?badge(t._late+' days','bad'):t._late?badge(t._late+' days','warn'):'—'}
-    ],{click:t=>`viewTenant('${t.id}')`,actions:t=>canEdit('payments')?`<button class="btn ghost sm" onclick="openForm('payments',null,{tenantId:'${t.id}',amount:${t._bal}})">Record payment</button>`:'',empty:'No arrears – every tenant is paid up.'});
+    ],{click:t=>`viewTenant('${t.id}')`,actions:t=>waBtn(t.phone,msgReminder(t),'Reminder','btn ghost sm')+(canEdit('payments')?` <button class="btn ghost sm" onclick="openForm('payments',null,{tenantId:'${t.id}',amount:${t._bal}})">Record payment</button>`:''),empty:'No arrears – every tenant is paid up.'});
   }
   return `<div class="kpis">${kpi('Billed – '+fmtM(m),money(billed))}${kpi('Collected – '+fmtM(m),money(coll),'','ok')}${kpi('Expenses – '+fmtM(m),money(exp),'','info')}${kpi('Total outstanding',money(owed),'All months',owed>0?'bad':'ok')}</div><div class="tabs">${tabs}</div>${body}`;
 },
@@ -692,7 +695,7 @@ campaigns(){
     {label:'Dates',text:c=>[fmtD(c.start),fmtD(c.end)].filter(Boolean).join(' – ')},{label:'Status',k:'status',html:c=>badge(c.status)},
     {label:'Budget',text:c=>c.budget?money(c.budget):'',cls:'r'},{label:'Spent',text:c=>c.spent?money(c.spent):'',cls:'r'},
     {label:'Responsible',text:c=>userName(c.owner)},{label:'Tenants / sponsors',k:'partners'}
-  ],{tools:addBtn('campaigns','Campaign'),actions:c=>acts('campaigns',c),click:c=>canEdit('campaigns',c)?`openForm('campaigns','${c.id}')`:'',empty:'No campaigns yet.'});
+  ],{tools:addBtn('campaigns','Campaign'),actions:c=>acts('campaigns',c,role()!=='viewer'?`<button class="ib" title="Share on WhatsApp / Facebook" onclick="shareCampaign('${c.id}')">📤</button>`:''),click:c=>canEdit('campaigns',c)?`openForm('campaigns','${c.id}')`:'',empty:'No campaigns yet.'});
 },
 tasks(){
   const d=S.filt.td||'all', mine=!!S.filt.mine, T=today(), rank={Urgent:0,High:1,Medium:2,Low:3};
@@ -763,7 +766,7 @@ function viewInvoice(id){
    <table class="lines"><tr><th>Description</th><th class="r">Amount (USD)</th></tr>${line('Rent – '+fmtM(i.period),i.rent)}${line('Service charge – '+fmtM(i.period),i.service)}${line(esc(i.desc||'Other charges'),i.other)}
    <tr class="tot"><td>Total</td><td class="r">${money(i.amount)}</td></tr><tr><td>Paid</td><td class="r">${money(c.paid)}</td></tr><tr class="tot"><td>Balance due</td><td class="r">${money(c.due)}</td></tr></table>
    <p class="small muted">Total account balance: ${money(calc().bal[i.tenantId]||0)}. Please quote the invoice number when paying. All amounts in US Dollars.</p></div>`+
-   docBtns(canEdit('payments')&&c.due>0?`<button class="btn ghost" onclick="openForm('payments',null,{tenantId:'${i.tenantId}',amount:${c.due}})">Record payment</button>`:''),true);
+   docBtns(waBtn(t.phone,msgInvoice(i),'WhatsApp')+(canEdit('payments')&&c.due>0?`<button class="btn ghost" onclick="openForm('payments',null,{tenantId:'${i.tenantId}',amount:${c.due}})">Record payment</button>`:'')),true);
 }
 function viewReceipt(id){
   const p=byId('payments',id); if(!p) return; const t=byId('tenants',p.tenantId)||{};
@@ -771,7 +774,7 @@ function viewReceipt(id){
    <div class="docmeta"><div><b>Received from</b><br>${esc(t.name)}<br>Unit ${esc(unitLabel(t.unitId))}, ${esc(propName(p.property))}</div>
    <div><b>Receipt no:</b> ${esc(p.no)}<br><b>Date:</b> ${fmtD(p.date)}<br><b>Method:</b> ${esc(p.method)}${p.ref?'<br><b>Reference:</b> '+esc(p.ref):''}</div></div>
    <table class="lines"><tr class="tot"><td>Amount received</td><td class="r">${money(p.amount)}</td></tr><tr><td>Account balance after this payment</td><td class="r">${money(calc().bal[p.tenantId]||0)}</td></tr></table>
-   ${p.notes?`<p class="small">${esc(p.notes)}</p>`:''}<p style="margin-top:40px">Received by: ${esc(p.receivedBy||'')} &nbsp; Signature: ____________________</p></div>`+docBtns(),true);
+   ${p.notes?`<p class="small">${esc(p.notes)}</p>`:''}<p style="margin-top:40px">Received by: ${esc(p.receivedBy||'')} &nbsp; Signature: ____________________</p></div>`+docBtns(waBtn(t.phone,msgReceipt(p),'WhatsApp')),true);
 }
 function viewTenant(id){
   const t=byId('tenants',id); if(!t) return; const fin=canSeeFin(), C=calc();
@@ -783,7 +786,7 @@ function viewTenant(id){
     st=`<h4 style="margin:16px 0 6px">Account statement</h4><div class="tscroll"><table class="lines"><tr><th>Date</th><th>Details</th><th class="r">Charges</th><th class="r">Payments</th><th class="r">Balance</th></tr>${rows.map(r=>{b+=r.dr-r.cr;return `<tr><td>${fmtD(r.d)}</td><td>${esc(r.x)}</td><td class="r">${r.dr?money(r.dr):''}</td><td class="r">${r.cr?money(r.cr):''}</td><td class="r">${money(b)}</td></tr>`}).join('')||'<tr><td colspan="5" class="muted">No transactions yet</td></tr>'}<tr class="tot"><td colspan="4">Balance owed</td><td class="r">${money(C.bal[id]||0)}</td></tr></table></div>`;
   }
   const L=leaseInfo(t);
-  const ex=(canEdit('tenants',t)?`<button class="btn ghost" onclick="openForm('tenants','${id}')">Edit</button>`:'')+(canEdit('invoices')?`<button class="btn ghost" onclick="openForm('invoices',null,{tenantId:'${id}'})">New invoice</button><button class="btn ghost" onclick="openForm('payments',null,{tenantId:'${id}'})">Record payment</button>`:'');
+  const ex=callBtn(t.phone)+waBtn(t.phone,fin&&(C.bal[id]||0)>0.005?msgReminder(t):msgHello(t),fin&&(C.bal[id]||0)>0.005?'Reminder':'WhatsApp')+(canEdit('tenants',t)?`<button class="btn ghost" onclick="openForm('tenants','${id}')">Edit</button>`:'')+(canEdit('invoices')?`<button class="btn ghost" onclick="openForm('invoices',null,{tenantId:'${id}'})">New invoice</button><button class="btn ghost" onclick="openForm('payments',null,{tenantId:'${id}'})">Record payment</button>`:'');
   openModal(t.name, `<div class="doc">${docHead(t.property,fin?'STATEMENT':'TENANT')}
    <div class="docmeta"><div><b>${esc(t.name)}</b><br>${esc(t.category||'')}<br>Unit ${esc(unitLabel(t.unitId))} · ${esc(propName(t.property))}<br>${esc(t.contact||'')} ${esc(t.phone||'')}<br>${esc(t.email||'')}</div>
    <div><b>Lease:</b> ${fmtD(t.leaseStart)} → ${esc(L.txt)}<br><b>Rent:</b> ${money(t.rent)} + service ${money(t.service)} / month<br><b>Deposit held:</b> ${money(t.deposit)}<br><b>Rent due:</b> day ${t.dueDay||5} of each month<br><b>Status:</b> ${badge(t.status)}</div></div>
@@ -798,6 +801,48 @@ function viewUnit(id){
    <div><b>Floor area:</b> ${u.size?u.size+' m²':'—'}<br><b>Dimensions:</b> ${dim||'—'}<br><b>Asking rent:</b> ${u.rent?money(u.rent)+' / month':'—'}<br><b>Tenant:</b> ${t?`<a style="color:var(--info);cursor:pointer" onclick="viewTenant('${t.id}')">${esc(t.name)}</a>`:'—'}</div></div>
    ${u.notes?`<p class="small">${esc(u.notes)}</p>`:''}${filesBox('units',id)}</div>`+docBtns(canEdit('units',u)?`<button class="btn ghost" onclick="openForm('units','${id}')">Edit</button>`:''),true);
   showFiles('units',id);
+}
+
+
+/* ---- WhatsApp, call and share (free: opens WhatsApp / phone apps with a ready message) ---- */
+const PROP = id=>PROPERTIES.find(p=>p.id===id)||PROPERTIES[0];
+const WA_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px"><path fill="#25D366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/><path fill="#fff" d="M8.6 7.3c.3-.5.6-.5.9-.5h.5c.2 0 .5 0 .7.5l.8 1.9c.1.2.1.4 0 .6l-.5.7c-.1.2-.2.3 0 .6.5.9 1.2 1.6 2.1 2.1.3.2.4.1.6 0l.7-.8c.2-.2.4-.2.6-.1l1.8.9c.2.1.4.2.4.4 0 .5-.2 1.2-.6 1.5-.5.4-1.2.6-2 .4-1.6-.4-3.1-1.4-4.2-2.6-.9-1-1.7-2.2-1.9-3.5-.1-.8.1-1.5.5-2.1z"/></svg>`;
+function waNum(ph){ let d=String(ph||'').replace(/\D/g,''); if(!d) return ''; if(d.startsWith('00')) d=d.slice(2); if(d.startsWith('0')) d='252'+d.slice(1); if(d.length<=9) d='252'+d; return d; }
+const waURL = (ph,text)=>`https://wa.me/${waNum(ph)}?text=${encodeURIComponent(text)}`;
+const waBtn = (ph,text,label,cls='btn ghost')=>ph?`<a class="${cls} wa-l" href="${waURL(ph,text)}" target="_blank" rel="noopener" title="Send by WhatsApp">${WA_ICON}${label?' '+label:''}</a>`:'';
+const callBtn = ph=>ph?`<a class="btn ghost" href="tel:+${waNum(ph)}">📞 Call</a>`:'';
+function oldestUnpaid(tid){ const C=calc(); return S.data.invoices.filter(i=>i.tenantId===tid&&(C.inv[i.id]||{}).due>0.005).sort((a,b)=>(a.period||'').localeCompare(b.period||''))[0]; }
+function msgReminder(t){
+  const p=PROP(t.property), b=calc().bal[t.id]||0, o=oldestUnpaid(t.id);
+  return `Assalamu alaykum ${t.contact||t.name},\n\nThis is a friendly reminder from ${p.name}. The account for ${t.name} (unit ${unitLabel(t.unitId)}) has an outstanding balance of ${money(b)}${o?`, unpaid since ${fmtM(o.period)}`:''}.\n\nPlease make the payment at your earliest convenience and quote your unit number. If you have already paid, kindly send us the receipt or reference.\n\nThank you,\n${p.name} – Finance`;
+}
+const msgHello = t=>`Assalamu alaykum ${t.contact||t.name},\n\n\n– ${PROP(t.property).name}`;
+function msgInvoice(i){
+  const t=byId('tenants',i.tenantId)||{}, p=PROP(i.property), c=calc().inv[i.id]||{due:i.amount};
+  return `Assalamu alaykum ${t.contact||t.name||''},\n\nYour invoice ${i.no} from ${p.name} for ${fmtM(i.period)} (unit ${unitLabel(t.unitId)}):\n• Amount: ${money(i.amount)}\n• Due date: ${fmtD(i.dueDate)}\n• Balance due: ${money(c.due)}\n\nPlease quote the invoice number when paying. Thank you.\n${p.name} – Finance`;
+}
+function msgReceipt(pay){
+  const t=byId('tenants',pay.tenantId)||{}, p=PROP(pay.property);
+  return `Assalamu alaykum ${t.contact||t.name||''},\n\nThank you. ${p.name} has received your payment of ${money(pay.amount)} by ${pay.method||'payment'} on ${fmtD(pay.date)} for unit ${unitLabel(t.unitId)}.\nReceipt no: ${pay.no}${pay.ref?` · Ref: ${pay.ref}`:''}\nAccount balance now: ${money(calc().bal[pay.tenantId]||0)}\n\n${p.name} – Finance`;
+}
+function shareCampaign(id){
+  const c=byId('campaigns',id); if(!c) return; const p=PROP(c.property);
+  const dates=[fmtD(c.start),fmtD(c.end)].filter(Boolean).join(' – ');
+  const text=`${c.title}\n📍 ${c.property?p.name:'The Hargeisa Mall & MSG Twin Towers'}${dates?`\n🗓 ${dates}`:''}${c.partners?`\n🛍 ${c.partners}`:''}\n\n${c.property?p.web:PROPERTIES[0].web}`;
+  openModal('Share campaign', `<p class="muted small" style="margin-top:0">Edit the text if needed, then choose where to share it.</p><textarea id="shtx" rows="8">${esc(text)}</textarea>
+   <div class="factions"><button class="btn ghost" onclick="copyShare()">📋 Copy text</button><button class="btn ghost" onclick="openShare('fb')">Facebook</button>${navigator.share?`<button class="btn ghost" onclick="openShare('more')">More apps…</button>`:''}<button class="btn wa" onclick="openShare('wa')">${WA_ICON} WhatsApp</button></div>
+   <p class="small muted">For Facebook, Instagram or TikTok: the text is copied, so just paste it into your post and add the event photo.</p>`);
+}
+function openShare(k){
+  const t=$('shtx').value;
+  if(k==='wa') window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+  else if(k==='fb'){ copyShare(); window.open('https://www.facebook.com/','_blank'); }
+  else navigator.share({text:t}).catch(()=>{});
+}
+function copyShare(){
+  const el=$('shtx'); el.select();
+  const done=()=>toast('Text copied – paste it into your post');
+  try{ navigator.clipboard.writeText(el.value).then(done).catch(()=>{document.execCommand('copy');done();}); }catch(e){ document.execCommand('copy'); done(); }
 }
 
 /* ---- Photos & files (stored compressed inside the database – free plan) ---- */
