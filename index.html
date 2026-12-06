@@ -243,7 +243,7 @@ label.btn{display:inline-block}
    <button id="burger" onclick="document.body.classList.toggle('navopen')">☰</button>
    <h1 id="ptitle"></h1>
    <select id="propSel" onchange="setProp(this.value)"></select>
-   <div id="who"></div>
+   <div id="who" onclick="myAccount()" style="cursor:pointer" title="My account – change password"></div>
    <button class="btn ghost sm" onclick="logout()">Sign out</button>
   </header>
   <div id="demoBar" class="hidden"></div>
@@ -271,6 +271,8 @@ const FIREBASE_CONFIG = {
 
 /* ===================== 2) SETTINGS ===================== */
 const DEMO = !FIREBASE_CONFIG.apiKey;
+const NATIVE = !!(window.MSGNative && window.MSGNative.saveFile);   // running inside the MSG Mall Android app
+if (window.MSGNative && window.MSGNative.print) window.print = () => window.MSGNative.print(document.title || 'MSG Mall');
 const ORG = {name:'MSG Mall', group:'MSG Group of Companies', logo:'https://thehargeisamall.com/wp-content/uploads/2026/09/logo-icon.png'};
 const PROPERTIES = [
   {id:'HM', name:'The Hargeisa Mall', short:'Hargeisa Mall', logo:'https://thehargeisamall.com/wp-content/uploads/2026/09/logo-icon.png', addr:'Main Road, Hargeisa', phone:'+252 63 894 4442', email:'info@thehargeisamall.com'},
@@ -508,7 +510,9 @@ function tbody(key){
 function exportCSV(key){
   const {rows,cols}=TBL[key];
   const csv=[cols.map(c=>c.label)].concat(rows.map(r=>cols.map(c=>cellText(c,r)))).map(l=>l.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`msg-mall-${key}-${today()}.csv`; a.click();
+  const fn=`msg-mall-${key}-${today()}.csv`;
+  if(NATIVE){ MSGNative.saveFile(fn,'text/csv',btoa(unescape(encodeURIComponent('\ufeff'+csv)))); return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download=fn; a.click();
 }
 const acts = (c,r,extra='')=>extra+(canEdit(c,r)?`<button class="ib" title="Edit" onclick="openForm('${c}','${r.id}')">✎</button>`:'')+(canDelete(c,r)?`<button class="ib" title="Delete" onclick="delRec('${c}','${r.id}')">🗑</button>`:'');
 const addBtn = (c,label)=>canCreate(c)?`<button class="btn sm" onclick="openForm('${c}')">+ ${label}</button>`:'';
@@ -818,7 +822,11 @@ function fileTile(f){
   const del=role()!=='viewer'&&(isMgr()||f.createdBy===S.user.uid)?`<button class="fdel noprint" title="Delete" onclick="event.preventDefault();event.stopPropagation();delFile('${f.id}','${f.parent}','${f.parentId}')">✕</button>`:'';
   if((f.type||'').startsWith('image/')) return `<div class="ft img" onclick="viewImage('${f.id}')"><img src="${f.data}" alt="" loading="lazy">${del}<span>${esc(f.name)}</span><small>${fmtD((f.createdAt||'').slice(0,10))}</small></div>`;
   const ext=(f.name.split('.').pop()||'FILE').toUpperCase().slice(0,4);
-  return `<a class="ft doc" href="${f.data}" download="${esc(f.name)}"><b>${esc(ext)}</b>${del}<span>${esc(f.name)}</span><small>${kb(f.size||0)}</small></a>`;
+  return `<a class="ft doc" href="${f.data}" download="${esc(f.name)}" onclick="return nativeSave('${f.id}')"><b>${esc(ext)}</b>${del}<span>${esc(f.name)}</span><small>${kb(f.size||0)}</small></a>`;
+}
+function nativeSave(id){
+  if(!NATIVE) return true; const f=Object.values(FILES).flat().find(x=>x.id===id); if(!f) return false;
+  MSGNative.saveFile(f.name,f.type||'application/octet-stream',f.data.split(',')[1]); return false;
 }
 function viewImage(id){
   const f=Object.values(FILES).flat().find(x=>x.id===id); if(!f) return;
@@ -927,6 +935,19 @@ async function firstSetup(){
   if(!em||pw.length<6){ $('lerr').textContent='Type the Manager email and a password (min 6 characters) above, then tap this link.'; return; }
   try{ await auth.createUserWithEmailAndPassword(em,pw); }   // first account to sign in becomes Manager
   catch(e){ $('lerr').textContent=(e.code||'').includes('email-already')?'This email already has an account – just tap Sign in.':niceErr(e); }
+}
+function myAccount(){
+  openModal('My account', `<p><b>${esc(S.user.name)}</b><br><span class="muted">${esc(S.user.email||'')} · ${ROLES[S.user.role]||''}</span></p>
+   <form id="pwf" class="grid"><label class="fld wide"><span>Current password</span><input name="cur" type="password" required autocomplete="current-password"></label>
+   <label class="fld"><span>New password (min 6)</span><input name="np" type="password" required minlength="6" autocomplete="new-password"></label>
+   <label class="fld"><span>Repeat new password</span><input name="np2" type="password" required minlength="6" autocomplete="new-password"></label>
+   <div class="factions wide"><button type="button" class="btn ghost" onclick="closeModal()">Close</button><button class="btn">Change password</button></div></form>`);
+  $('pwf').onsubmit=async e=>{ e.preventDefault(); const f=e.target.elements;
+    if(f.np.value!==f.np2.value) return toast('The new passwords do not match','bad');
+    if(DEMO){ closeModal(); return toast('Demo mode – password not changed'); }
+    try{ const u=auth.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,f.cur.value));
+      await u.updatePassword(f.np.value); closeModal(); toast('Password changed ✔'); }
+    catch(err){ toast(niceErr(err),'bad'); } };
 }
 function niceErr(e){ const c=(e&&e.code)||''; if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return 'Wrong email or password.';
   if(c.includes('too-many')) return 'Too many attempts – try again in a few minutes.'; if(c.includes('email-already')) return 'That email already has an account.';

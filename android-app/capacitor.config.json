@@ -1,0 +1,12 @@
+{
+  "appId": "com.msggroup.mall",
+  "appName": "MSG Mall",
+  "webDir": "www",
+  "server": {
+    "url": "https://msg-mall.web.app",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
