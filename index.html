@@ -173,6 +173,20 @@ table.lines tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 .lcard a{color:var(--info);cursor:pointer;font-size:13px}
 .err{color:var(--bad);font-size:13px;min-height:18px}
 .mono{font-weight:800;color:var(--navy);font-size:13px}
+/* attachments */
+.files{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.files h4{margin:0;font-size:14px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.ft{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#f8fafc;cursor:pointer;display:flex;flex-direction:column;text-decoration:none;color:inherit}
+.ft.img img{width:100%;height:100px;object-fit:cover;display:block}
+.ft span{font-size:11.5px;padding:6px 8px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft small{padding:0 8px 6px;color:var(--muted);font-size:11px}
+.ft.doc b{height:76px;display:grid;place-items:center;font-size:17px;color:var(--navy2);background:#eef2f7;letter-spacing:.05em}
+.fdel{position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:24px;height:24px;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;font-size:12px}
+label.btn{display:inline-block}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+#lb img{max-width:100%;max-height:84vh;border-radius:10px}
+#lb div{color:#fff;margin-top:12px;font-size:13px}
 #scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:25}
 @media(max-width:1100px){.dgrid{grid-template-columns:1fr}}
 @media(max-width:900px){#side{transform:translateX(-100%)}body.navopen #side{transform:none}body.navopen #scrim{display:block}main{margin-left:0}#burger{display:block}.hero{grid-template-columns:1fr}}
@@ -239,6 +253,7 @@ table.lines tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
 
 <div id="modal" class="hidden"><div class="mbox"><div class="mhead"><h3 id="mtitle"></h3><button class="ib" onclick="closeModal()">✕</button></div><div id="mbody"></div></div></div>
 <div id="toast"></div>
+<div id="lb" class="hidden" onclick="this.classList.add('hidden')"><img id="lbimg" alt=""><div id="lbcap"></div></div>
 
 <script>
 /* =====================================================================
@@ -268,7 +283,7 @@ const PAY_METHODS = ['Cash','Zaad','eDahab','Bank transfer','Cheque'];
 /* ===================== 3) STATE & HELPERS ===================== */
 const COLLS = ['units','tenants','invoices','payments','expenses','tickets','campaigns','tasks','users'];
 const S = {page:'dash', prop:'all', user:null, data:{}, q:{}, tab:'invoices', filt:{}};
-COLLS.forEach(c=>S.data[c]=[]);
+COLLS.forEach(c=>S.data[c]=[]); S.data.files=[];
 let db=null, auth=null, VER=0;
 
 const $ = id=>document.getElementById(id);
@@ -373,10 +388,14 @@ const SCHEMA = {
   {k:'code',label:'Unit / shop no.',req:1},
   {k:'floor',label:'Floor',type:'select',opts:['Basement','Ground','1st','2nd','3rd','4th','5th','6th','7th','8th','Roof']},
   {k:'type',label:'Type',type:'select',opts:['Shop','Kiosk','Office','Restaurant','Storage','Ad space','Other'],def:'Shop'},
-  {k:'size',label:'Size (m²)',type:'number'},
+  {k:'width',label:'Width (m)',type:'number'},{k:'depth',label:'Depth / length (m)',type:'number'},
+  {k:'height',label:'Ceiling height (m)',type:'number'},{k:'frontage',label:'Shop-front width (m)',type:'number'},
+  {k:'size',label:'Floor area (m²) – auto from width × depth',type:'number'},
   {k:'rent',label:'Asking rent (USD / month)',type:'number'},
   {k:'status',label:'Status',type:'select',opts:['Vacant','Occupied','Reserved','Under maintenance'],def:'Vacant'},
-  {k:'notes',label:'Notes',type:'textarea',wide:1}]},
+  {k:'notes',label:'Notes',type:'textarea',wide:1}],
+  change(f,n){ if((n==='width'||n==='depth')&&f.width.value&&f.depth.value) f.size.value=Math.round(f.width.value*f.depth.value*10)/10; },
+  before(o){ if(o.size===''&&o.width&&o.depth) o.size=Math.round(o.width*o.depth*10)/10; }},
  tenants:{one:'Tenant',fields:[
   {k:'name',label:'Business / tenant name',req:1},
   {k:'unitId',label:'Unit',type:'unit',req:1}, P,
@@ -575,9 +594,9 @@ units(){
   return `<div class="kpis">${kpi('Total units',us.length,sum(us,u=>u.size).toLocaleString()+' m²')}${kpi('Occupied',cnt('Occupied'),'','ok')}${kpi('Vacant',cnt('Vacant'),'Asking '+money(sum(us.filter(u=>u.status==='Vacant'),u=>u.rent))+'/mo','bad')}${kpi('Reserved / maintenance',cnt('Reserved')+cnt('Under maintenance'),'','info')}</div>`+
   table('units',us,[
     {label:'Unit',k:'code',html:u=>`<b>${esc(u.code)}</b>`},{label:'Property',text:u=>propName(u.property)},{label:'Floor',k:'floor'},{label:'Type',k:'type'},
-    {label:'Size m²',k:'size',cls:'r'},{label:'Asking rent',text:u=>u.rent?money(u.rent):'',cls:'r'},
+    {label:'Size m²',k:'size',cls:'r'},{label:'W × D (m)',text:u=>u.width&&u.depth?`${u.width} × ${u.depth}`:''},{label:'Asking rent',text:u=>u.rent?money(u.rent):'',cls:'r'},
     {label:'Status',k:'status',html:u=>badge(u.status)},{label:'Current tenant',text:u=>(cur(u.id)||{}).name||''}
-  ],{tools:addBtn('units','Add unit'),actions:u=>acts('units',u),empty:'No units yet. Add the shops, offices and spaces of each building.'});
+  ],{tools:addBtn('units','Add unit'),click:u=>`viewUnit('${u.id}')`,actions:u=>acts('units',u),empty:'No units yet. Add the shops, offices and spaces of each building.'});
 },
 tenants(){
   const C=calc(), fin=canSeeFin(), f=S.filt.ts||'current';
@@ -763,8 +782,76 @@ function viewTenant(id){
   openModal(t.name, `<div class="doc">${docHead(t.property,fin?'STATEMENT':'TENANT')}
    <div class="docmeta"><div><b>${esc(t.name)}</b><br>${esc(t.category||'')}<br>Unit ${esc(unitLabel(t.unitId))} · ${esc(propName(t.property))}<br>${esc(t.contact||'')} ${esc(t.phone||'')}<br>${esc(t.email||'')}</div>
    <div><b>Lease:</b> ${fmtD(t.leaseStart)} → ${esc(L.txt)}<br><b>Rent:</b> ${money(t.rent)} + service ${money(t.service)} / month<br><b>Deposit held:</b> ${money(t.deposit)}<br><b>Rent due:</b> day ${t.dueDay||5} of each month<br><b>Status:</b> ${badge(t.status)}</div></div>
-   ${t.notes?`<p class="small">${esc(t.notes)}</p>`:''}${st}</div>`+docBtns(ex),true);
+   ${t.notes?`<p class="small">${esc(t.notes)}</p>`:''}${st}${filesBox('tenants',id)}</div>`+docBtns(ex),true);
+  showFiles('tenants',id);
 }
+function viewUnit(id){
+  const u=byId('units',id); if(!u) return; const t=S.data.tenants.find(x=>x.unitId===id&&x.status!=='Ended');
+  const dim=[u.width&&`Width ${u.width} m`,u.depth&&`Depth ${u.depth} m`,u.height&&`Ceiling ${u.height} m`,u.frontage&&`Shop front ${u.frontage} m`].filter(Boolean).join(' · ');
+  openModal('Unit '+u.code, `<div class="doc">${docHead(u.property,'UNIT')}
+   <div class="docmeta"><div><b>Unit ${esc(u.code)}</b><br>${esc(propName(u.property))}<br>Floor: ${esc(u.floor||'—')} · ${esc(u.type||'')}<br>Status: ${badge(u.status)}</div>
+   <div><b>Floor area:</b> ${u.size?u.size+' m²':'—'}<br><b>Dimensions:</b> ${dim||'—'}<br><b>Asking rent:</b> ${u.rent?money(u.rent)+' / month':'—'}<br><b>Tenant:</b> ${t?`<a style="color:var(--info);cursor:pointer" onclick="viewTenant('${t.id}')">${esc(t.name)}</a>`:'—'}</div></div>
+   ${u.notes?`<p class="small">${esc(u.notes)}</p>`:''}${filesBox('units',id)}</div>`+docBtns(canEdit('units',u)?`<button class="btn ghost" onclick="openForm('units','${id}')">Edit</button>`:''),true);
+  showFiles('units',id);
+}
+
+/* ---- Photos & files (stored compressed inside the database – free plan) ---- */
+const FILES={};
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function filesBox(parent,pid){
+  const add=role()!=='viewer'?`<label class="btn ghost sm noprint">+ Add photos / files<input type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt" hidden onchange="addFiles('${parent}','${pid}',this)"></label>`:'';
+  return `<div class="files"><div class="ch"><h4>📎 Photos & files</h4>${add}</div><div class="fgrid" id="fg-${parent}-${pid}"><div class="muted small">Loading…</div></div></div>`;
+}
+async function loadFiles(parent,pid){
+  const key=parent+':'+pid; if(FILES[key]) return FILES[key];
+  if(DEMO) return FILES[key]=S.data.files.filter(f=>f.parent===parent&&f.parentId===pid);
+  const s=await db.collection('files').where('parentId','==',pid).get();
+  return FILES[key]=s.docs.map(d=>({id:d.id,...d.data()})).filter(f=>f.parent===parent).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
+}
+async function showFiles(parent,pid){
+  const el=$(`fg-${parent}-${pid}`); if(!el) return;
+  try{ const fs=await loadFiles(parent,pid);
+    el.innerHTML=fs.length?fs.map(fileTile).join(''):'<div class="muted small">No photos or files yet.</div>';
+  }catch(e){ el.innerHTML='<div class="muted small">Could not load files: '+esc(niceErr(e))+'</div>'; }
+}
+function fileTile(f){
+  const del=role()!=='viewer'&&(isMgr()||f.createdBy===S.user.uid)?`<button class="fdel noprint" title="Delete" onclick="event.preventDefault();event.stopPropagation();delFile('${f.id}','${f.parent}','${f.parentId}')">✕</button>`:'';
+  if((f.type||'').startsWith('image/')) return `<div class="ft img" onclick="viewImage('${f.id}')"><img src="${f.data}" alt="" loading="lazy">${del}<span>${esc(f.name)}</span><small>${fmtD((f.createdAt||'').slice(0,10))}</small></div>`;
+  const ext=(f.name.split('.').pop()||'FILE').toUpperCase().slice(0,4);
+  return `<a class="ft doc" href="${f.data}" download="${esc(f.name)}"><b>${esc(ext)}</b>${del}<span>${esc(f.name)}</span><small>${kb(f.size||0)}</small></a>`;
+}
+function viewImage(id){
+  const f=Object.values(FILES).flat().find(x=>x.id===id); if(!f) return;
+  $('lbimg').src=f.data; $('lbcap').textContent=f.name+(f.createdAt?' · '+fmtD(f.createdAt.slice(0,10)):''); $('lb').classList.remove('hidden');
+}
+const readURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error('Could not read '+f.name));r.readAsDataURL(f);});
+async function shrink(f){
+  const src=await readURL(f);
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('Could not open image '+f.name));i.src=src;});
+  for(const [max,q] of [[1600,.8],[1280,.72],[1024,.62],[800,.55]]){
+    const sc=Math.min(1,max/Math.max(img.width,img.height)), c=document.createElement('canvas');
+    c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const d=c.toDataURL('image/jpeg',q); if(d.length<900000) return d;
+  }
+  throw new Error(f.name+' is too large, even after compressing.');
+}
+async function addFiles(parent,pid,inp){
+  const files=[...inp.files]; inp.value=''; if(!files.length) return;
+  const rec=byId(parent,pid)||{}; let ok=0; toast(`Uploading ${files.length} file(s)…`);
+  for(const f of files){
+    try{ let data,type=f.type||'application/octet-stream',size=f.size,name=f.name;
+      if(type.startsWith('image/')&&!/gif|svg/.test(type)){ data=await shrink(f); type='image/jpeg'; size=Math.round(data.length*.75); name=name.replace(/\.(heic|heif|png|webp)$/i,'.jpg'); }
+      else{ if(f.size>680*1024) throw new Error(`${f.name} is too large (max 680 KB for documents). Tip: take a photo of it instead, or compress the PDF.`); data=await readURL(f); }
+      await DB.add('files',{parent,parentId:pid,property:rec.property||'',name,type,size,data}); ok++;
+    }catch(e){ toast(e.message,'bad'); await new Promise(r=>setTimeout(r,2500)); }
+  }
+  delete FILES[parent+':'+pid]; await showFiles(parent,pid); if(ok) toast(`${ok} file(s) added`);
+}
+async function delFile(id,parent,pid){
+  if(!confirm('Delete this file? This cannot be undone.')) return;
+  try{ await DB.del('files',id); delete FILES[parent+':'+pid]; showFiles(parent,pid); toast('Deleted'); }catch(e){ toast(niceErr(e),'bad'); }
+}
+
 function viewTicket(id){
   const t=byId('tickets',id); if(!t) return;
   openModal('Ticket '+(t.no||''),`<p><b>${esc(t.title)}</b><br>${badge(t.priority)} ${badge(t.status)} <span class="muted">${esc(t.category||'')}</span></p><p>${esc([unitLabel(t.unitId),propName(t.property)].filter(Boolean).join(' · '))}<br>Reported ${fmtD(t.reported)} by ${esc(t.reportedBy||'')}<br>Assigned to: ${esc(userName(t.assignedTo)||'—')}</p>${t.desc?`<p>${esc(t.desc)}</p>`:''}${t.resolution?`<p><b>Resolution:</b> ${esc(t.resolution)}</p>`:''}`+docBtns());
@@ -873,7 +960,7 @@ async function boot(){
 const DKEY='msgmall_demo_v1'; let memStore=null;
 function saveDemo(){ const s=JSON.stringify(S.data); try{ localStorage.setItem(DKEY,s); }catch(e){ memStore=s; } }
 function loadDemo(){ let s=null; try{ s=localStorage.getItem(DKEY); }catch(e){ s=memStore; } if(s){ try{ Object.assign(S.data,JSON.parse(s)); return; }catch(e){} } seed(); saveDemo(); }
-function resetDemo(){ if(!confirm('Reset all demo data to the original sample?')) return; COLLS.forEach(c=>S.data[c]=[]); seed(); saveDemo(); VER++; S.user={...S.data.users[0],uid:'u1'}; render(); toast('Demo data reset'); }
+function resetDemo(){ if(!confirm('Reset all demo data to the original sample?')) return; COLLS.forEach(c=>{S.data[c]=[]}); S.data.files=[]; for(const k in FILES) delete FILES[k]; seed(); saveDemo(); VER++; S.user={...S.data.users[0],uid:'u1'}; render(); toast('Demo data reset'); }
 function seed(){
   const m0=curMonth(), m1=addMonths(m0,-1), m2=addMonths(m0,-2), T=today(), D=S.data;
   D.users=[['u1','Mall Manager','manager'],['u2','Finance Officer','finance'],['u3','Marketing Officer','marketing'],['u4','Technical Officer','technical'],['u5','Senior Management','viewer']].map(([id,name,role])=>({id,name,role,email:role+'@demo.local',active:true}));

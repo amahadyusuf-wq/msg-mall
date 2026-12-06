@@ -43,6 +43,13 @@ service cloud.firestore {
       allow update, delete: if can(['technical']);
     }
 
+    // Photos & files for tenants and units (stored compressed in the database, max ~1 MB each)
+    match /files/{id} {
+      allow read: if staff();
+      allow create: if notViewer() && request.resource.data.createdBy == request.auth.uid && request.resource.data.data.size() < 1000000;
+      allow delete: if manager() || (notViewer() && resource.data.createdBy == request.auth.uid);
+    }
+
     // Tasks: anyone (except Viewer) can create; creator, assignee or Manager can update
     match /tasks/{id} {
       allow read: if staff();
