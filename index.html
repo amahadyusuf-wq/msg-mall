@@ -225,6 +225,7 @@ label.btn{display:inline-block}
   <input id="lpass" type="password" placeholder="Password" required autocomplete="current-password">
   <button class="btn">Sign in</button>
   <a onclick="forgot()">Forgot password?</a>
+  <a id="dlApp" href="msg-mall.apk" download="MSG Mall.apk" style="font-weight:600">📱 Download the Android app</a>
   <a class="small" onclick="firstSetup()">First-time setup: create the Manager account</a>
   <div id="lerr" class="err"></div>
  </form>
@@ -738,7 +739,7 @@ reports(){
 },
 users(){
   const us=S.data.users.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  return `<div class="card note"><b>Who sees what</b><br>Manager – everything, including staff accounts · Finance – tenants, units, invoices, payments, expenses, reports · Marketing – campaigns and tenants list · Technical – maintenance tickets and units · Viewer – read-only view for senior management. Everyone can report a maintenance issue and use Tasks.</div>`+
+  return `<div class="card note"><b>Who sees what</b><br>Manager – everything, including staff accounts · Finance – tenants, units, invoices, payments, expenses, reports · Marketing – campaigns and tenants list · Technical – maintenance tickets and units · Viewer – read-only view for senior management. Everyone can report a maintenance issue and use Tasks.<br><br><b>📱 Android app for staff</b> – send them this link by WhatsApp: <b>${esc(location.origin)}/msg-mall.apk</b> (iPhone users: open ${esc(location.origin)} in Safari → Share → Add to Home Screen).</div>`+
   table('users',us,[
     {label:'Name',k:'name',html:u=>`<b>${esc(u.name)}</b>${u.id===S.user.uid?' <span class="muted small">(you)</span>':''}`},{label:'Email',k:'email'},
     {label:'Role',text:u=>ROLES[u.role]||u.role},{label:'Status',text:u=>u.active===false?'Disabled':'Active',html:u=>badge(u.active===false?'Disabled':'Active')}
@@ -957,6 +958,7 @@ function logout(){ if(DEMO){ toast('Demo mode – nothing to sign out of'); retu
 async function boot(){
   if(DEMO){ loadDemo(); S.user={...S.data.users[0],uid:S.data.users[0].id}; startApp(); return; }
   if(typeof firebase==='undefined'){ document.body.innerHTML='<p style="padding:30px">Could not load. Check your internet connection and refresh.</p>'; return; }
+  if(NATIVE&&$('dlApp')) $('dlApp').remove();
   firebase.initializeApp(FIREBASE_CONFIG); auth=firebase.auth(); db=firebase.firestore();
   try{ await db.enablePersistence({synchronizeTabs:true}); }catch(e){}
   auth.onAuthStateChanged(async u=>{
